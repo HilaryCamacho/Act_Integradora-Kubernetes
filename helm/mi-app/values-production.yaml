@@ -1,0 +1,74 @@
+# ============================================
+# Helm values para PRODUCCIÓN
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+# Usar: helm upgrade mi-app-release ./helm/mi-app -f helm/mi-app/values-production.yaml
+
+replicaCount: 3
+
+image:
+  repository: mi-app
+  pullPolicy: Always
+  tag: "latest"
+
+app:
+  name: "mi-app-kubernetes"
+  version: "v1"
+  environment: "production"
+  port: 5000
+  debug: "False"
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 5000
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: mi-app.tudominio.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: mi-app-tls
+      hosts:
+        - mi-app.tudominio.com
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 20
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+

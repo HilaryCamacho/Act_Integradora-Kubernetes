@@ -1,0 +1,56 @@
+# ============================================
+# AWS CodeDeploy - AppSpec File
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+# Este archivo define cómo CodeDeploy despliega la aplicación
+
+version: 0.0
+os: linux
+
+# Archivos a copiar
+files:
+  - source: /
+    destination: /opt/mi-app
+    overwrite: yes
+
+# Permisos de archivos
+permissions:
+  - object: /opt/mi-app
+    owner: ec2-user
+    group: ec2-user
+    mode: 755
+    type:
+      - directory
+  - object: /opt/mi-app/scripts
+    owner: ec2-user
+    group: ec2-user
+    mode: 755
+    type:
+      - file
+
+# Hooks del ciclo de vida del deployment
+hooks:
+  # Antes de instalar - Preparar el ambiente
+  BeforeInstall:
+    - location: scripts/before_install.sh
+      timeout: 300
+      runas: root
+
+  # Después de instalar - Configurar la aplicación
+  AfterInstall:
+    - location: scripts/after_install.sh
+      timeout: 300
+      runas: root
+
+  # Iniciar la aplicación
+  ApplicationStart:
+    - location: scripts/start_app.sh
+      timeout: 300
+      runas: root
+
+  # Verificar que la aplicación funciona
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 300
+      runas: root
+

@@ -1,0 +1,45 @@
+# ============================================
+# Helm Chart.yaml
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+apiVersion: v2
+name: mi-app
+description: |
+  Helm Chart para el microservicio de la Actividad Integradora.
+  Arquitectura Empresarial de Microservicios con Kubernetes, Helm y CI/CD en AWS.
+
+# Tipo de chart: application o library
+type: application
+
+# Versión del chart (sigue SemVer)
+version: 1.0.0
+
+# Versión de la aplicación que despliega este chart
+appVersion: "1.0.0"
+
+# Información del mantenedor
+maintainers:
+  - name: Estudiante Tecmilenio
+    email: estudiante@tecmilenio.mx
+
+# Palabras clave para búsqueda
+keywords:
+  - microservicio
+  - flask
+  - python
+  - kubernetes
+  - devops
+
+# URL del proyecto
+home: https://github.com/tu-usuario/act-integradora-kubernetes
+
+# Fuentes del proyecto
+sources:
+  - https://github.com/tu-usuario/act-integradora-kubernetes
+
+# Icono del chart (opcional)
+# icon: https://example.com/icon.png
+
+# Dependencias (si las hay)
+dependencies: []
+

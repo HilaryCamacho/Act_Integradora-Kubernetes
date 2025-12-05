@@ -1,0 +1,87 @@
+# ============================================
+# .gitignore - Actividad Integradora Kubernetes
+# ============================================
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+*.env
+
+# Docker
+.docker/
+
+# Kubernetes
+*.kubeconfig
+
+# Helm
+*.tgz
+charts/
+
+# AWS
+.aws/
+*.pem
+
+# Temp files
+*.tmp
+*.temp
+.tmp/
+tmp/
+
+# Node (si se agrega frontend)
+node_modules/
+npm-debug.log
+
+# ZIP files
+*.zip
+

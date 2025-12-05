@@ -1,0 +1,58 @@
+============================================
+🎉 ¡Felicidades! Mi-App ha sido desplegada exitosamente.
+============================================
+Universidad Tecmilenio - Actividad Integradora
+
+📋 Información del Release:
+   Nombre: {{ .Release.Name }}
+   Namespace: {{ .Release.Namespace }}
+   Versión del Chart: {{ .Chart.Version }}
+   Versión de la App: {{ .Chart.AppVersion }}
+
+🔗 Para acceder a tu aplicación:
+
+{{- if .Values.ingress.enabled }}
+  Ingress habilitado. Accede a través de:
+  {{- range $host := .Values.ingress.hosts }}
+    http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}
+  {{- end }}
+{{- else if contains "NodePort" .Values.service.type }}
+  Ejecuta estos comandos para obtener la URL de la aplicación:
+  
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "mi-app.fullname" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo "La aplicación está disponible en: http://$NODE_IP:$NODE_PORT"
+
+  O si estás usando Minikube:
+  minikube service {{ include "mi-app.fullname" . }} --url
+{{- else if contains "LoadBalancer" .Values.service.type }}
+  NOTA: El LoadBalancer puede tardar unos minutos en obtener una IP externa.
+  Ejecuta el siguiente comando para ver el estado:
+  
+  kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "mi-app.fullname" . }}
+{{- else if contains "ClusterIP" .Values.service.type }}
+  La aplicación está expuesta solo internamente. Para acceder:
+  
+  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "mi-app.name" . }},app.kubernetes.io/instance={{ .Release.Name }}" -o jsonpath="{.items[0].metadata.name}")
+  echo "Accede a http://127.0.0.1:8080"
+  kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8080:{{ .Values.app.port }}
+{{- end }}
+
+📊 Comandos útiles:
+  # Ver el estado de los pods
+  kubectl get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  
+  # Ver logs de la aplicación
+  kubectl logs -l app.kubernetes.io/instance={{ .Release.Name }}
+  
+  # Verificar el deployment
+  kubectl get deployment {{ include "mi-app.fullname" . }}
+
+🔄 Para actualizar la aplicación:
+  helm upgrade {{ .Release.Name }} ./helm/mi-app --set image.tag=<nueva-version>
+
+⏪ Para hacer rollback:
+  helm rollback {{ .Release.Name }} <revision-number>
+
+============================================
+

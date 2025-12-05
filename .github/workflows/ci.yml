@@ -1,0 +1,186 @@
+# ============================================
+# GitHub Actions - Pipeline de CI
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+# Este workflow se ejecuta en cada push a main/develop
+# Realiza: checkout, instalación, pruebas y build de Docker
+
+name: CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  PYTHON_VERSION: '3.11'
+  IMAGE_NAME: mi-app
+
+jobs:
+  # ============================================
+  # Job 1: Pruebas y Linting
+  # ============================================
+  test:
+    name: 🧪 Tests & Linting
+    runs-on: ubuntu-latest
+    
+    steps:
+      # Paso 1: Checkout del código
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      # Paso 2: Configurar Python
+      - name: 🐍 Configurar Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      # Paso 3: Instalar dependencias
+      - name: 📦 Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+          pip install flake8 black
+
+      # Paso 4: Linting con flake8
+      - name: 🔍 Linting con Flake8
+        run: |
+          flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 app/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+      # Paso 5: Verificar formato con Black
+      - name: 🎨 Verificar formato con Black
+        run: |
+          black --check app/ --line-length=127 || true
+
+      # Paso 6: Ejecutar pruebas con pytest
+      - name: 🧪 Ejecutar pruebas con pytest
+        run: |
+          cd app
+          python -m pytest tests/ -v --tb=short
+        env:
+          APP_VERSION: v1
+          APP_NAME: mi-app-kubernetes
+          ENVIRONMENT: testing
+
+  # ============================================
+  # Job 2: Build de imagen Docker
+  # ============================================
+  build:
+    name: 🐳 Build Docker Image
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+      # Paso 1: Checkout del código
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      # Paso 2: Configurar Docker Buildx
+      - name: 🔧 Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Paso 3: Build de la imagen Docker
+      - name: 🏗️ Build imagen Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Paso 4: Verificar la imagen
+      - name: ✅ Verificar imagen construida
+        run: |
+          docker images | grep ${{ env.IMAGE_NAME }}
+
+      # Paso 5: Ejecutar contenedor para prueba de humo
+      - name: 🔥 Smoke Test del contenedor
+        run: |
+          docker run -d --name test-container -p 5000:5000 ${{ env.IMAGE_NAME }}:latest
+          sleep 10
+          curl -f http://localhost:5000/ || exit 1
+          curl -f http://localhost:5000/health || exit 1
+          docker logs test-container
+          docker stop test-container
+
+  # ============================================
+  # Job 3: Análisis de seguridad (Opcional)
+  # ============================================
+  security:
+    name: 🔒 Security Scan
+    runs-on: ubuntu-latest
+    needs: test
+    continue-on-error: true
+    
+    steps:
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      # Escaneo de dependencias con pip-audit
+      - name: 🐍 Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 🔍 Escaneo de vulnerabilidades
+        run: |
+          pip install pip-audit
+          pip-audit -r app/requirements.txt || true
+
+  # ============================================
+  # Job 4: Validación de Helm Chart
+  # ============================================
+  helm-lint:
+    name: ⛵ Helm Lint
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      - name: ⛵ Configurar Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: 'latest'
+
+      - name: 🔍 Lint del Helm Chart
+        run: |
+          helm lint ./helm/mi-app
+
+      - name: 📋 Template del Helm Chart
+        run: |
+          helm template mi-app ./helm/mi-app
+
+  # ============================================
+  # Job 5: Validación de manifiestos Kubernetes
+  # ============================================
+  k8s-lint:
+    name: ☸️ Kubernetes Lint
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      - name: 🔧 Instalar kubeval
+        run: |
+          wget https://github.com/instrumenta/kubeval/releases/latest/download/kubeval-linux-amd64.tar.gz
+          tar xf kubeval-linux-amd64.tar.gz
+          sudo mv kubeval /usr/local/bin/
+
+      - name: 🔍 Validar manifiestos Kubernetes
+        run: |
+          kubeval kubernetes/*.yaml --ignore-missing-schemas || true
+

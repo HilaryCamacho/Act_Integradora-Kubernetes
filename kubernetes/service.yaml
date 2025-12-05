@@ -1,0 +1,41 @@
+# ============================================
+# Kubernetes Service Manifest
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: mi-app-service
+  namespace: default
+  labels:
+    app: mi-app
+spec:
+  # Tipo NodePort para acceso desde fuera del cluster (Minikube)
+  type: NodePort
+  selector:
+    app: mi-app
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80          # Puerto del servicio
+      targetPort: 5000  # Puerto del contenedor
+      nodePort: 30080   # Puerto expuesto en el nodo (30000-32767)
+---
+# Service adicional tipo ClusterIP para comunicación interna
+apiVersion: v1
+kind: Service
+metadata:
+  name: mi-app-internal
+  namespace: default
+  labels:
+    app: mi-app
+spec:
+  type: ClusterIP
+  selector:
+    app: mi-app
+  ports:
+    - name: http
+      protocol: TCP
+      port: 5000
+      targetPort: 5000
+

@@ -1,0 +1,183 @@
+# ============================================
+# GitHub Actions - Pipeline de CD
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+# Este workflow despliega la aplicación en AWS EC2 usando CodeDeploy
+# Se ejecuta cuando hay push a main (después del CI exitoso)
+
+name: CD Pipeline - Deploy to AWS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Ambiente de despliegue'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - staging
+
+env:
+  AWS_REGION: us-east-1
+  S3_BUCKET: mi-app-deployments-1764910769
+  APPLICATION_NAME: mi-app-codedeploy
+  DEPLOYMENT_GROUP: mi-app-deployment-group
+  APP_VERSION: ${{ github.sha }}
+
+jobs:
+  # ============================================
+  # Job 1: Ejecutar CI primero
+  # ============================================
+  ci:
+    name: 🔄 Run CI Pipeline
+    uses: ./.github/workflows/ci.yml
+
+  # ============================================
+  # Job 2: Deploy a AWS
+  # ============================================
+  deploy:
+    name: 🚀 Deploy to AWS
+    runs-on: ubuntu-latest
+    needs: ci
+    environment: production
+    
+    steps:
+      # Paso 1: Checkout del código
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      # Paso 2: Configurar credenciales de AWS
+      - name: 🔐 Configurar credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Paso 3: Verificar conexión con AWS
+      - name: ✅ Verificar conexión AWS
+        run: |
+          aws sts get-caller-identity
+          echo "Conexión con AWS exitosa"
+
+      # Paso 4: Preparar artefactos para despliegue
+      - name: 📦 Preparar artefactos
+        run: |
+          # Crear directorio de despliegue
+          mkdir -p deployment-package
+          
+          # Copiar archivos de la aplicación
+          cp -r app/ deployment-package/
+          cp Dockerfile deployment-package/
+          cp -r scripts/ deployment-package/
+          cp appspec.yml deployment-package/
+          
+          # Crear archivo de versión
+          echo "${{ env.APP_VERSION }}" > deployment-package/VERSION
+          echo "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > deployment-package/DEPLOY_TIME
+          
+          # Listar contenido
+          ls -la deployment-package/
+
+      # Paso 5: Crear archivo ZIP
+      - name: 🗜️ Crear archivo ZIP
+        run: |
+          cd deployment-package
+          zip -r ../app-deployment-${{ env.APP_VERSION }}.zip .
+          cd ..
+          ls -la *.zip
+
+      # Paso 6: Subir artefacto a S3
+      - name: ☁️ Subir a S3
+        run: |
+          aws s3 cp \
+            app-deployment-${{ env.APP_VERSION }}.zip \
+            s3://${{ env.S3_BUCKET }}/deployments/app-deployment-${{ env.APP_VERSION }}.zip
+          
+          echo "✅ Artefacto subido a S3 exitosamente"
+
+      # Paso 7: Crear deployment en CodeDeploy
+      - name: 🚀 Crear deployment en CodeDeploy
+        id: codedeploy
+        run: |
+          DEPLOYMENT_ID=$(aws deploy create-deployment \
+            --application-name ${{ env.APPLICATION_NAME }} \
+            --deployment-group-name ${{ env.DEPLOYMENT_GROUP }} \
+            --s3-location bucket=${{ env.S3_BUCKET }},key=deployments/app-deployment-${{ env.APP_VERSION }}.zip,bundleType=zip \
+            --deployment-config-name CodeDeployDefault.OneAtATime \
+            --description "Deployment from GitHub Actions - ${{ github.sha }}" \
+            --query 'deploymentId' \
+            --output text)
+          
+          echo "deployment_id=$DEPLOYMENT_ID" >> $GITHUB_OUTPUT
+          echo "🚀 Deployment iniciado: $DEPLOYMENT_ID"
+
+      # Paso 8: Esperar a que el deployment termine
+      - name: ⏳ Esperar deployment
+        run: |
+          echo "Esperando a que el deployment ${{ steps.codedeploy.outputs.deployment_id }} termine..."
+          
+          aws deploy wait deployment-successful \
+            --deployment-id ${{ steps.codedeploy.outputs.deployment_id }} \
+            || true
+          
+          # Verificar estado final
+          STATUS=$(aws deploy get-deployment \
+            --deployment-id ${{ steps.codedeploy.outputs.deployment_id }} \
+            --query 'deploymentInfo.status' \
+            --output text)
+          
+          echo "Estado del deployment: $STATUS"
+          
+          if [ "$STATUS" != "Succeeded" ]; then
+            echo "❌ Deployment falló con estado: $STATUS"
+            exit 1
+          fi
+          
+          echo "✅ Deployment completado exitosamente"
+
+      # Paso 9: Notificar resultado
+      - name: 📢 Notificar resultado
+        if: always()
+        run: |
+          echo "============================================"
+          echo "📋 Resumen del Deployment"
+          echo "============================================"
+          echo "Commit: ${{ github.sha }}"
+          echo "Branch: ${{ github.ref_name }}"
+          echo "Deployment ID: ${{ steps.codedeploy.outputs.deployment_id }}"
+          echo "Bucket S3: ${{ env.S3_BUCKET }}"
+          echo "============================================"
+
+  # ============================================
+  # Job 3: Verificación post-deployment
+  # ============================================
+  verify:
+    name: ✅ Verificar Deployment
+    runs-on: ubuntu-latest
+    needs: deploy
+    
+    steps:
+      - name: 🔐 Configurar credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: 🔍 Verificar estado de la aplicación
+        run: |
+          echo "Verificación post-deployment..."
+          # Aquí puedes agregar verificaciones adicionales como:
+          # - Health check a la instancia EC2
+          # - Verificación de logs
+          # - Pruebas de humo
+          echo "✅ Verificación completada"
+

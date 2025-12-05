@@ -1,0 +1,16 @@
+# ============================================
+# Kubernetes ConfigMap
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mi-app-config
+  namespace: default
+  labels:
+    app: mi-app
+data:
+  APP_NAME: "mi-app-kubernetes"
+  ENVIRONMENT: "development"
+  LOG_LEVEL: "INFO"
+

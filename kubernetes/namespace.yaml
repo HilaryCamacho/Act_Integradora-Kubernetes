@@ -1,0 +1,12 @@
+# ============================================
+# Kubernetes Namespace (Opcional)
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mi-app-namespace
+  labels:
+    name: mi-app-namespace
+    environment: development
+

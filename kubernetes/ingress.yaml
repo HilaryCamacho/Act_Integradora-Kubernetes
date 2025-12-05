@@ -1,0 +1,41 @@
+# ============================================
+# Kubernetes Ingress Manifest (Opcional)
+# Universidad Tecmilenio - Actividad Integradora
+# ============================================
+# Nota: Para usar Ingress en Minikube, primero habilitar:
+# minikube addons enable ingress
+# ============================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mi-app-ingress
+  namespace: default
+  labels:
+    app: mi-app
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mi-app.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mi-app-service
+                port:
+                  number: 80
+    # Regla sin host para acceso directo por IP
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mi-app-service
+                port:
+                  number: 80
+
